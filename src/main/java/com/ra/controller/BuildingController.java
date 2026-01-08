@@ -72,7 +72,7 @@ public class BuildingController {
         );
     }
 
-    @PostMapping("/{id}/status")
+    @PatchMapping("/{id}/status")
     public ResponseEntity<?> changStatus(@PathVariable int id, @RequestParam Integer status) {
         BuildingResponseDTO updated = buildingService.changeStatus(id, status);
 
