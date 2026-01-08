@@ -19,6 +19,6 @@ public class BuildingResponseDTO {
     private String timeUnit;
     private String design; //URL ảnh
     private String content;
-    private Integer status;
-    // 10 field
+
+    private String status;
 }

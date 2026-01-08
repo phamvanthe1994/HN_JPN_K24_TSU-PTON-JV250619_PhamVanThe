@@ -3,6 +3,7 @@ package com.ra.service.imp;
 import com.ra.model.dto.BuildingRequestDTO;
 import com.ra.model.dto.BuildingResponseDTO;
 import com.ra.model.entity.Building;
+import com.ra.model.enums.BuildingStatus;
 import com.ra.repository.BuildingRepository;
 import com.ra.service.BuildingService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,19 +22,22 @@ public class BuildingServiceImp implements BuildingService {
     @Override
     public Page<BuildingResponseDTO> findAll(Pageable pageable) {
         return buildingRepository.findAll(pageable).map(
-                building -> BuildingResponseDTO.builder()
-                        .id(building.getId())
-                        .buildingName(building.getBuildingName())
-                        .buildingArea(building.getBuildingArea())
-                        .areaUnit(building.getAreaUnit())
-                        .startDate(building.getStartDate())
-                        .time(building.getTime())
-                        .timeUnit(building.getTimeUnit())
-                        .design(building.getDesign())
-                        .content(building.getContent())
-                        .status(building.getStatus())
-                        .build()
-        );
+                building -> {
+                    BuildingStatus st = BuildingStatus.fromValue(building.getStatus());
+                    return
+                            BuildingResponseDTO.builder()
+                                    .id(building.getId())
+                                    .buildingName(building.getBuildingName())
+                                    .buildingArea(building.getBuildingArea())
+                                    .areaUnit(building.getAreaUnit())
+                                    .startDate(building.getStartDate())
+                                    .time(building.getTime())
+                                    .timeUnit(building.getTimeUnit())
+                                    .design(building.getDesign())
+                                    .content(building.getContent())
+                                    .status(st.getLabel())
+                                    .build();
+                });
     }
 
     @Override
@@ -41,7 +45,7 @@ public class BuildingServiceImp implements BuildingService {
         if (buildingRepository.existsByBuildingNameIgnoreCase(dto.getBuildingName())) {
             throw new RuntimeException("Tên tòa nhà đã tồn tại !");
         }
-        Integer status = (dto.getStatus() == null) ? 1 : dto.getStatus();
+        BuildingStatus st = BuildingStatus.fromValue(dto.getStatus());
 
         String designUrl = uploadFileService.uploadFile(dto.getDesign());
 
@@ -54,9 +58,12 @@ public class BuildingServiceImp implements BuildingService {
                 .timeUnit(dto.getTimeUnit())
                 .design(designUrl)
                 .content(dto.getContent())
-                .status(status)
+                .status(st.getValue())
                 .build();
+
         Building newBuilding = buildingRepository.save(building);
+
+        BuildingStatus saveSt = BuildingStatus.fromValue(newBuilding.getStatus());
         return BuildingResponseDTO.builder()
                 .id(newBuilding.getId())
                 .buildingName(newBuilding.getBuildingName())
@@ -67,14 +74,20 @@ public class BuildingServiceImp implements BuildingService {
                 .timeUnit(newBuilding.getTimeUnit())
                 .design(newBuilding.getDesign())
                 .content(newBuilding.getContent())
-                .status(newBuilding.getStatus())
+                .status(saveSt.getLabel())
                 .build();
     }
 
     @Override
     public BuildingResponseDTO update(BuildingRequestDTO dto, int id) {
+
         Building building = buildingRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy tòa nhà !"));
+
+        if (!building.getBuildingName().equalsIgnoreCase(dto.getBuildingName())
+                && buildingRepository.existsByBuildingNameIgnoreCase(dto.getBuildingName())) {
+            throw new RuntimeException("Tên tòa nhà đã tồn tại !");
+        }
 
         building.setBuildingName(dto.getBuildingName());
         building.setBuildingArea(dto.getBuildingArea());
@@ -83,15 +96,19 @@ public class BuildingServiceImp implements BuildingService {
         building.setTime(dto.getTime());
         building.setTimeUnit(dto.getTimeUnit());
         building.setContent(dto.getContent());
+
+        BuildingStatus st = BuildingStatus.fromValue(dto.getStatus());
         if (dto.getStatus() != null) {
-            building.setStatus(dto.getStatus());
+            st = BuildingStatus.fromValue(dto.getStatus());
+            building.setStatus(st.getValue());
+        } else {
+            st = BuildingStatus.fromValue(building.getStatus());
         }
         if (dto.getDesign() != null) {
             String newDesignUrl = uploadFileService.uploadFile(dto.getDesign());
             building.setDesign(newDesignUrl);
         }
 
-        //*** Phần này coppy tí sai check lại
         Building newBuilding = buildingRepository.save(building);
         return BuildingResponseDTO.builder()
                 .id(newBuilding.getId())
@@ -103,44 +120,55 @@ public class BuildingServiceImp implements BuildingService {
                 .timeUnit(newBuilding.getTimeUnit())
                 .design(newBuilding.getDesign())
                 .content(newBuilding.getContent())
-                .status(newBuilding.getStatus())
+                .status(st.getLabel())
                 .build();
     }
 
     @Override
     public Page<BuildingResponseDTO> searchByBuildingName(String name, Pageable pageable) {
-        return buildingRepository.findBuildingByBuildingNameContainingIgnoreCase(name, pageable).map(
-                building -> BuildingResponseDTO.builder()
-                        .id(building.getId())
-                        .buildingName(building.getBuildingName())
-                        .buildingArea(building.getBuildingArea())
-                        .areaUnit(building.getAreaUnit())
-                        .startDate(building.getStartDate())
-                        .time(building.getTime())
-                        .timeUnit(building.getTimeUnit())
-                        .design(building.getDesign())
-                        .content(building.getContent())
-                        .status(building.getStatus())
-                        .build()
-        );
+        return buildingRepository.findBuildingByBuildingNameContainingIgnoreCase(name, pageable)
+                .map(building -> {
+                    BuildingStatus st = BuildingStatus.fromValue(building.getStatus());
+                    return
+                            BuildingResponseDTO.builder()
+                                    .id(building.getId())
+                                    .buildingName(building.getBuildingName())
+                                    .buildingArea(building.getBuildingArea())
+                                    .areaUnit(building.getAreaUnit())
+                                    .startDate(building.getStartDate())
+                                    .time(building.getTime())
+                                    .timeUnit(building.getTimeUnit())
+                                    .design(building.getDesign())
+                                    .content(building.getContent())
+                                    .status(st.getLabel())
+                                    .build();
+
+                });
     }
 
     @Override
     public Page<BuildingResponseDTO> searchByStatus(Integer status, Pageable pageable) {
-        return buildingRepository.findByStatus(status, pageable).map(
-                building -> BuildingResponseDTO.builder()
-                        .id(building.getId())
-                        .buildingName(building.getBuildingName())
-                        .buildingArea(building.getBuildingArea())
-                        .areaUnit(building.getAreaUnit())
-                        .startDate(building.getStartDate())
-                        .time(building.getTime())
-                        .timeUnit(building.getTimeUnit())
-                        .design(building.getDesign())
-                        .content(building.getContent())
-                        .status(building.getStatus())
-                        .build()
-        );
+
+        BuildingStatus stSearch = BuildingStatus.fromValue(status);
+
+        return buildingRepository.findByStatus(stSearch.getValue(), pageable)
+                .map(building -> {
+                            BuildingStatus st = BuildingStatus.fromValue(building.getStatus());
+                            return
+                                    BuildingResponseDTO.builder()
+                                            .id(building.getId())
+                                            .buildingName(building.getBuildingName())
+                                            .buildingArea(building.getBuildingArea())
+                                            .areaUnit(building.getAreaUnit())
+                                            .startDate(building.getStartDate())
+                                            .time(building.getTime())
+                                            .timeUnit(building.getTimeUnit())
+                                            .design(building.getDesign())
+                                            .content(building.getContent())
+                                            .status(st.getLabel())
+                                            .build();
+                        }
+                );
     }
 
     @Override
@@ -148,10 +176,12 @@ public class BuildingServiceImp implements BuildingService {
         Building building = buildingRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy tòa nhà !"));
 
-        if (building.getStatus() != null && building.getStatus() == 2) {
+        if (building.getStatus() != null && building.getStatus() == BuildingStatus.COMPLETED.getValue()) {
             throw new RuntimeException("Tòa nhà đã được hoàn thành , không thể đổi trạng thái quy hoạch");
         }
-        building.setStatus(status);
+
+        BuildingStatus newSt = BuildingStatus.fromValue(status);
+        building.setStatus(newSt.getValue());
 
         Building newBuilding = buildingRepository.save(building);
         return BuildingResponseDTO.builder()
@@ -164,7 +194,7 @@ public class BuildingServiceImp implements BuildingService {
                 .timeUnit(newBuilding.getTimeUnit())
                 .design(newBuilding.getDesign())
                 .content(newBuilding.getContent())
-                .status(newBuilding.getStatus())
+                .status(newSt.getLabel())
                 .build();
     }
 }

@@ -101,7 +101,10 @@ public class BuildingController {
         } else if (status != null) {
             result = buildingService.searchByStatus(status, pageable);
         } else {
-            throw new RuntimeException("Không tìm thấy tòa nhà !");
+            throw new RuntimeException("Thiếu tham số tìm kiếm !");
+        }
+        if (result.isEmpty()) {
+            throw new RuntimeException("Không tìm thấy tòa nhà phù hợp !");
         }
         return ResponseEntity.status(HttpStatus.OK).body(
                 ApiResponse.builder()
